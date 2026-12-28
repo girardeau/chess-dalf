@@ -178,7 +178,17 @@ function tournament_page(int $id): void {
     page($t['name'], $b);
 }
 
+/** Colonnes du classement : [libellé, colonne numérique, expression SQL, décroissant au premier clic]. */
+function ranking_columns(): array {
+    $style = "CASE WHEN is_human THEN 'humain'"; foreach (STYLES as $k => $v) $style .= " WHEN style='$k' THEN '" . sort_key($v[0]) . "'";
+    return [
+        'rang' => ['Rang', false, '-elo', false], 'joueur' => ['Joueur', false, "sort_key(last || ' ' || first)", false], 'style' => ['Style', false, $style . ' END', false],
+        'elo' => ['Elo', true, 'elo', true], 'semaine' => ['Semaine', true, 'elo - elo_prev', true], 'places' => ['Places', true, 'places', true],
+    ];
+}
 function ranking(): void {
+    $cols = ranking_columns(); $tri = $_GET['tri'] ?? ''; if (!is_string($tri) || !isset($cols[$tri]) || isset($_GET['moi'])) $tri = 'rang'; // « Me trouver » suppose l'ordre par défaut
+    $desc = isset($_GET['moi']) ? false : match ($_GET['ordre'] ?? '') { 'asc' => false, 'desc' => true, default => $cols[$tri][3] };
     $s = trim((string) ($_GET['q'] ?? '')); $c = (string) ($_GET['pays'] ?? ''); $st = (string) ($_GET['style'] ?? ''); $me = me(); $w = ['1=1']; $a = [];
     if ($s !== '') { $w[] = "(first || ' ' || last) LIKE ? ESCAPE '\\'"; $a[] = '%' . addcslashes($s, '%_\\') . '%'; }
     if (isset(COUNTRIES[$c])) { $w[] = 'country=?'; $a[] = $c; } if (isset(STYLES[$st])) { $w[] = 'style=? AND is_human=0'; $a[] = $st; }
@@ -186,10 +196,14 @@ function ranking(): void {
     $page = isset($_GET['moi']) && $me ? (int) floor((int) val('SELECT COUNT(*) FROM players WHERE elo > ? OR (elo = ? AND id < ?)', [$me['elo'], $me['elo'], $me['id']]) / $per) + 1 : (int) ($_GET['page'] ?? 1); $page = max(1, min($pages, $page));
     $b = '<h1>Classement mondial</h1><p class="mut">Semaine ' . week() . ' · ' . number_format($n, 0, ',', ' ') . ' joueurs</p><form class="filters" method="get"><input name="q" placeholder="Nom du joueur" aria-label="Nom du joueur" value="' . h($s) . '"><select name="pays" aria-label="Pays"><option value="">Tous les pays</option>';
     foreach (COUNTRIES as $k => $v) $b .= "<option value=\"$k\"" . ($k === $c ? ' selected' : '') . '>' . h($v[0]) . '</option>'; $b .= '</select><select name="style" aria-label="Style"><option value="">Tous les styles</option>';
-    foreach (STYLES as $k => $v) $b .= "<option value=\"$k\"" . ($k === $st ? ' selected' : '') . '>' . h($v[0]) . '</option>'; $b .= '</select><button class="btn">Filtrer</button>' . ($me ? '<a class="btn alt" href="/classement?moi=1">Me trouver</a>' : '') . '</form><section class="card scroll"><table><thead><tr><th>Rang</th><th>Joueur</th><th>Style</th><th class="n">Elo</th><th class="n">Semaine</th><th class="n">Rang</th></tr></thead>';
-    foreach (rows("SELECT * FROM players WHERE $w ORDER BY elo DESC, id LIMIT $per OFFSET " . ($page - 1) * $per, $a) as $p) { $r = rank_of((int) $p['elo']); $rp = 1 + (int) val('SELECT COUNT(*) FROM players WHERE elo_prev > ?', [$p['elo_prev']]); $b .= '<tr' . ($me && $p['id'] === $me['id'] ? ' class="me"' : '') . '><td>' . $r . '</td><td>' . plink($p) . '</td><td>' . ($p['is_human'] ? '<span class="mut">Humain</span>' : STYLES[$p['style']][1] . ' ' . STYLES[$p['style']][0]) . '</td><td class="n"><b>' . $p['elo'] . '</b></td><td class="n">' . delta($p['elo'] - $p['elo_prev']) . '</td><td class="n">' . ($rp === $r ? '<span class="mut">=</span>' : ($rp > $r ? '<span class="up">▲ ' . ($rp - $r) . '</span>' : '<span class="down">▼ ' . ($r - $rp) . '</span>')) . '</td></tr>'; }
-    $u = fn($p) => '/classement?' . h(http_build_query(array_filter(['q' => $s, 'pays' => $c, 'style' => $st, 'page' => $p])));
-    page('Classement', $b . '</table></section><div class="pager">' . ($page > 1 ? '<a class="btn alt" href="' . $u($page - 1) . '">← Précédents</a>' : '') . "<span>Page $page sur $pages</span>" . ($page < $pages ? '<a class="btn alt" href="' . $u($page + 1) . '">Suivants →</a>' : '') . '</div>');
+    foreach (STYLES as $k => $v) $b .= "<option value=\"$k\"" . ($k === $st ? ' selected' : '') . '>' . h($v[0]) . '</option>'; $b .= '</select>' . ($tri !== 'rang' || $desc ? '<input type="hidden" name="tri" value="' . $tri . '"><input type="hidden" name="ordre" value="' . ($desc ? 'desc' : 'asc') . '">' : '') . '<button class="btn">Filtrer</button>' . ($me ? '<a class="btn alt" href="/classement?moi=1">Me trouver</a>' : '') . '</form><section class="card scroll"><table class="sortable"><thead><tr>';
+    $u = fn($p, $t, $d) => '/classement?' . h(http_build_query(array_filter(['q' => $s, 'pays' => $c, 'style' => $st, 'page' => $p > 1 ? $p : null] + ($t === 'rang' && !$d ? [] : ['tri' => $t, 'ordre' => $d ? 'desc' : 'asc']), fn($v) => $v !== null && $v !== '')));
+    foreach ($cols as $k => [$label, $num, , $first]) { $on = $k === $tri; $b .= '<th' . ($num ? ' class="n"' : '') . ($on ? ' aria-sort="' . ($desc ? 'descending' : 'ascending') . '"' : '') . '><a href="' . $u(1, $k, $on ? !$desc : $first) . '">' . $label . '<i aria-hidden="true">' . ($on ? ($desc ? '▼' : '▲') : '↕') . '</i></a></th>'; }
+    $b .= '</tr></thead>';
+    // Les places gagnées se calculent sur tout le classement, avant les filtres, et seulement si le tri le demande.
+    $from = $tri === 'places' ? 'players JOIN (SELECT id AS pid, RANK() OVER (ORDER BY elo_prev DESC) - RANK() OVER (ORDER BY elo DESC) AS places FROM players) ON pid = id' : 'players';
+    foreach (rows("SELECT * FROM $from WHERE $w ORDER BY " . $cols[$tri][2] . ($desc ? ' DESC' : '') . ", elo DESC, id LIMIT $per OFFSET " . ($page - 1) * $per, $a) as $p) { $r = rank_of((int) $p['elo']); $rp = 1 + (int) val('SELECT COUNT(*) FROM players WHERE elo_prev > ?', [$p['elo_prev']]); $b .= '<tr' . ($me && $p['id'] === $me['id'] ? ' class="me"' : '') . '><td>' . $r . '</td><td>' . plink($p) . '</td><td>' . ($p['is_human'] ? '<span class="mut">Humain</span>' : STYLES[$p['style']][1] . ' ' . STYLES[$p['style']][0]) . '</td><td class="n"><b>' . $p['elo'] . '</b></td><td class="n">' . delta($p['elo'] - $p['elo_prev']) . '</td><td class="n">' . ($rp === $r ? '<span class="mut">=</span>' : ($rp > $r ? '<span class="up">▲ ' . ($rp - $r) . '</span>' : '<span class="down">▼ ' . ($r - $rp) . '</span>')) . '</td></tr>'; }
+    page('Classement', $b . '</table></section><div class="pager">' . ($page > 1 ? '<a class="btn alt" href="' . $u($page - 1, $tri, $desc) . '">← Précédents</a>' : '') . "<span>Page $page sur $pages</span>" . ($page < $pages ? '<a class="btn alt" href="' . $u($page + 1, $tri, $desc) . '">Suivants →</a>' : '') . '</div>');
 }
 
 function player_page(int $id): void {

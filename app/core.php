@@ -18,6 +18,7 @@ function db(): PDO {
     $pdo = new PDO('sqlite:' . $dir . '/echecs.sqlite', null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_TIMEOUT => 20,
     ]);
+    $pdo->sqliteCreateFunction('sort_key', 'sort_key', 1, PDO::SQLITE_DETERMINISTIC);
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=20000;');
     if (!$pdo->query("SELECT 1 FROM sqlite_master WHERE name='meta'")->fetch()) {
         require_once __DIR__ . '/world.php';
@@ -46,6 +47,11 @@ function q(string $sql, array $args = []): PDOStatement {
 function row(string $sql, array $args = []): ?array { $s = q($sql, $args); $r = $s->fetch(); $s->closeCursor(); return $r ?: null; }
 function rows(string $sql, array $args = []): array { return q($sql, $args)->fetchAll(); }
 function val(string $sql, array $args = []) { $r = row($sql, $args); return $r ? reset($r) : null; }
+/** Clé de tri alphabétique sans casse ni accents : SQLite classe sinon « Élodie » après « Zoé ». */
+function sort_key(string $s): string {
+    static $map; $map ??= array_combine(mb_str_split('àáâãäåăąçćčđďèéêëěęğìíîïıłñńňòóôõöøőřśšşșťțùúûüůűýÿźžż'), str_split('aaaaaaaacccddeeeeeegiiiiilnnnooooooorssssttuuuuuuyyzzz'));
+    return strtr(mb_strtolower(trim($s)), $map + ['æ' => 'ae', 'œ' => 'oe', 'ß' => 'ss', "i\u{307}" => 'i']);
+}
 function week(): int { return (int) val("SELECT v FROM meta WHERE k='week'"); }
 
 function expected(float $a, float $b): float { return 1 / (1 + 10 ** (($b - $a) / 400)); }
