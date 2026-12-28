@@ -28,10 +28,12 @@ Garder une seule instance : SQLite ne se partage pas entre machines.
 | `app/analysis.php` | Enregistrement des analyses de parties (table `analyses`, un objet par demi-coup) |
 | `public/assets/review.js` | Analyse d'une partie : classement des coups, précision |
 | `public/assets/reviewer.js`, `analyses.js` | Lancement dans le navigateur, analyse en lot depuis la fiche |
+| `app/personality.php`, `public/assets/personality*.js` | Personnalité du joueur, déduite de ses parties |
 | `public/assets/openings.js` | Répertoire d'ouvertures |
 
 ## Réglages utiles
 - Force des adversaires : table `NOISE` de `bot.js`, à vérifier avec `node tools/calibrate.mjs pairs 24 1200:1400` (les écarts mesurés doivent approcher 200) ou `anchor 24 1700` (contre Stockfish bridé à cet Elo, disponible à partir de 1320).
+- Personnalité : les repères (`personality-base.js`) viennent de parties simulées entre les 12 styles. À refaire si les styles ou le répertoire de `bot.js` changent : `node tools/personality.mjs play 80 parties.jsonl`, puis `fit`, `phases` et `test` sur ce fichier.
 - Vraies photos : déposer `photos/{id du joueur}.jpg` dans le dossier de données, elles remplacent le portrait dessiné.
 - Seuils de l'analyse : fonction `classify` de `review.js` (approximation dès 5 % de chances de gain perdues, erreur dès 10 %, gaffe dès 20 %). Après un changement, augmenter `VERSION` (`review.js`) et `ANALYSIS_VERSION` (`app/analysis.php`) : les parties seront à réanalyser. `node tools/review.mjs 6 600 1200 1800` vérifie que la précision suit l'Elo.
 - Vérification du moteur de tournois : `php tools/check.php`.

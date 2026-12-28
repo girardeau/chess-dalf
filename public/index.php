@@ -7,6 +7,7 @@ if (PHP_SAPI === 'cli-server' && $path !== '/' && is_file(__DIR__ . $path)) retu
 ini_set('display_errors', '0');
 require __DIR__ . '/../app/core.php';
 require __DIR__ . '/../app/tournament.php';
+require __DIR__ . '/../app/personality.php';
 require __DIR__ . '/../app/pages.php';
 
 if ($path === '/sante') { header('Content-Type: text/plain'); echo val('SELECT COUNT(*) FROM players') > 0 ? 'ok' : 'vide'; exit; }
