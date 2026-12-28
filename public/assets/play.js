@@ -76,7 +76,7 @@ async function finish(result, reason) {
   try {
     const r = await send({action: 'end', result, reason, ...s}); c.lastChild.remove(); const d = el('div', 'gain'); d.append(el('b', r.delta >= 0 ? 'up' : 'down', (r.delta >= 0 ? '+' : '−') + Math.abs(r.delta)), el('span', '', `${r.elo} Elo`)); c.append(d);
     c.append(el('p', '', r.done ? `Tournoi terminé : ${r.rank === 1 ? '1er' : r.rank + 'e'} sur ${r.players}, score ${r.score} sur ${r.rounds}.` : `Ronde ${r.round} sur ${r.rounds} jouée. Vous êtes ${r.rank === 1 ? '1er' : r.rank + 'e'} sur ${r.players}.`));
-    const a = (t, u, k) => { const x = el('a', k, t); x.href = u; c.append(x); return x; }; const f = r.done ? a('Voir le classement final', '/tournoi/' + r.tid, 'btn big') : a('Ronde suivante', '/jouer', 'btn big'); if (!r.done) a('Classement du tournoi', '/tournoi/' + r.tid, 'btn alt'); a('Revoir la partie', '/partie/' + r.gid, 'btn alt'); f.focus();
+    const a = (t, u, k) => { const x = el('a', k, t); x.href = u; c.append(x); return x; }; const f = r.done ? a('Voir le classement final', '/tournoi/' + r.tid, 'btn big') : a('Ronde suivante', '/jouer', 'btn big'); if (!r.done) a('Classement du tournoi', '/tournoi/' + r.tid, 'btn alt'); a(ply() ? 'Analyser la partie' : 'Revoir la partie', '/partie/' + r.gid, 'btn alt'); f.focus();
   } catch (e) { c.lastChild.textContent = e.message; const b = el('button', 'btn', 'Recharger'); b.onclick = () => location.reload(); c.append(b); }
 }
 

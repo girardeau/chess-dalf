@@ -18,6 +18,12 @@ foreach (OFFERS as $k => $o) for ($rep = 0; $rep < 3; $rep++) {
     $exp = $rep === 2 ? $sum : $t['rounds'] * $t['players'] / 2;
     $ok($t['status'] === 'done' && $sum == $exp && !$dup && ($rep === 2 || $n == $t['rounds']), sprintf('%s, Elo %d : %d parties, %.2f s', $k, $e, $n, microtime(true) - $t0));
 }
+// Analyse : une partie terminée s'enregistre une fois bien formée, et seulement par son joueur.
+$g = row("SELECT g.*, t.human_id h FROM games g JOIN tournaments t ON t.id=g.tournament_id WHERE g.human=1 AND g.result IS NOT NULL LIMIT 1"); q("UPDATE games SET moves='e2e4 e7e5' WHERE id=?", [$g['id']]); $h = ['id' => $g['h']];
+$mv = ['k' => 'bon', 'cp' => 20, 'loss' => 2.5, 'best' => 'd2d4', 'sac' => 0, 'phase' => 0]; $in = ['id' => $g['id'], 'version' => ANALYSIS_VERSION, 'wacc' => 90, 'bacc' => 80.5, 'moves' => [$mv, $mv]];
+$fails = function ($me, $in) { try { save_analysis($me, $in); return false; } catch (HttpError) { return true; } };
+$ok($fails($h, ['moves' => [$mv]] + $in) && $fails($h, ['moves' => [$mv, ['k' => 'x'] + $mv]] + $in) && $fails(['id' => 1], $in), 'analyse mal formée ou d\'un autre joueur refusée');
+$n = pending_analyses($g['h']); save_analysis($h, $in); $ok($n === 1 && pending_analyses($g['h']) === 0 && count(analysis_of($g['id'])['moves']) === 2, 'analyse enregistrée');
 printf("semaine %d, base %.1f Mo\n", week(), filesize($d . '/echecs.sqlite') / 1e6);
 foreach (rows('SELECT * FROM players WHERE is_human=0 ORDER BY RANDOM() LIMIT 6') as $p) echo pname($p), " ({$p['country']}, {$p['elo']}, {$p['style']}) ", str_replace("\n", ' / ', $p['bio']), "\n";
 array_map('unlink', glob("$d/*")); rmdir($d); exit($GLOBALS['bad'] ?? 0);

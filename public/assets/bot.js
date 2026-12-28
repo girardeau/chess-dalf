@@ -57,7 +57,7 @@ function features(chess, m, ply, prev) {
   return f;
 }
 
-function phaseOf(chess, ply) {
+export function phaseOf(chess, ply) {
   let mat = 0; for (const r of chess.board()) for (const p of r) if (p && p.type !== 'p') mat += VAL[p.type];
   return mat <= 26 ? 2 : ply < 20 ? 0 : 1;
 }
@@ -134,7 +134,8 @@ export class Engine {
     const p = this.until(l => l.startsWith('bestmove'), l => {
       const m = /^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+)( \w+bound)?.* pv (\S+)/.exec(l);
       if (!m || m[5]) return;
-      const v = +m[4], cp = m[3] === 'cp' ? v : v > 0 ? 3000 - v * 10 : -3000 - v * 10;
+      // Évaluation bornée à ±2000 ; au-delà, c'est un mat : ±(3000 - 10 × coups avant le mat).
+      const v = +m[4], cp = m[3] === 'cp' ? Math.max(-2000, Math.min(2000, v)) : v > 0 ? Math.max(2010, 3000 - v * 10) : Math.min(-2010, -3000 - v * 10);
       (depths[m[1]] ||= [])[m[2] - 1] = {uci: m[6], cp};
     });
     this.post('go ' + (depth ? 'depth ' + depth : 'nodes ' + nodes));

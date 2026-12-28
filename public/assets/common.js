@@ -3,7 +3,7 @@ import { openingName } from './openings.js';
 import { fill } from './ui.js';
 export const $ = s => document.querySelector(s);
 export const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-export async function engine() { const w = new Worker('/assets/engine/stockfish-19-lite-single.js'); const e = new Engine(s => w.postMessage(s)); w.onmessage = m => e.onLine(m.data); await e.init(); e.stop = () => w.terminate(); return e; }
+export async function engine() { const w = new Worker('/assets/engine/stockfish-19-lite-single.js'); const e = new Engine(s => w.postMessage(s)); w.onmessage = m => e.onLine(m.data); await Promise.race([e.init(), new Promise((_, no) => { w.onerror = () => no(Error('Le moteur ne se charge pas. Rechargez la page.')); })]); e.stop = () => w.terminate(); return e; }
 export function who(node, p) {
   const w = node.querySelector('.who'), a = el('span', 'av'); if (p.photo) { const i = new Image(); i.src = '/photo/' + p.id; i.alt = ''; a.append(i); } else fill(a, p.avatar);
   const t = el('div', 'nm'), l = el('div'); if (p.title) l.append(el('b', 'ti', p.title)); l.append(el('b', '', p.name), el('span', 'mut', ` (${p.elo}) `)); const f = new Image(20, 15); f.src = `/assets/flags/${p.country}.svg`; f.alt = ''; f.className = 'flag'; l.append(f); t.append(l, el('div', 'cap')); w.replaceChildren(a, t);
@@ -15,9 +15,9 @@ export function captured(chess, topColor) {
 }
 const FIG = {K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞'};
 export const fig = san => san.replace(/[KQRBN]/g, m => FIG[m]);
-export function moveList(sans, cur, onClick) {
+export function moveList(sans, cur, onClick, mark) {
   const ol = $('#moves'); ol.replaceChildren();
-  for (let i = 0; i < sans.length; i += 2) { const li = el('li'); li.append(el('span', 'no', i / 2 + 1 + '.')); for (const j of [i, i + 1]) if (sans[j]) { const b = el(onClick ? 'button' : 'span', 'mv' + (j === cur ? ' on' : ''), fig(sans[j])); if (onClick) b.onclick = () => onClick(j); li.append(b); } ol.append(li); }
+  for (let i = 0; i < sans.length; i += 2) { const li = el('li'); li.append(el('span', 'no', i / 2 + 1 + '.')); for (const j of [i, i + 1]) if (sans[j]) { const b = el(onClick ? 'button' : 'span', 'mv' + (j === cur ? ' on' : ''), fig(sans[j])); if (onClick) b.onclick = () => onClick(j); if (mark?.(j)) b.append(mark(j)); li.append(b); } ol.append(li); }
   const on = ol.querySelector('.on'); if (on) ol.scrollTop = on.offsetTop - ol.clientHeight / 2;
   $('#opening').textContent = openingName(sans);
 }

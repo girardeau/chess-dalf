@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/data.php';
+require __DIR__ . '/analysis.php';
 
 const POPULATION = 8000;
 const GAME_MS = 600000; // 10 minutes par joueur
@@ -26,6 +27,7 @@ function db(): PDO {
         // Deux premières visites simultanées : la seconde attend le verrou, puis trouve la base déjà prête.
         tx(function () use ($pdo) { if (!$pdo->query("SELECT 1 FROM sqlite_master WHERE name='meta'")->fetch()) install_world(); }, $pdo);
     }
+    $pdo->exec(ANALYSIS_SCHEMA); // table ajoutée après la v1 : complète aussi les bases existantes
     return $pdo;
 }
 

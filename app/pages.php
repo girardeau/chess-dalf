@@ -29,6 +29,8 @@ function post(string $path): void {
         case '/fiche': save_profile($me); redirect('/joueur/' . $me['id']);
         case '/api/visages': header('Content-Type: application/json'); echo json_encode(random_faces(11)); return;
         case '/api/partie': api_game($me); return;
+        case '/api/analyse': api_analysis($me, false); return;
+        case '/api/analyse/suivante': api_analysis($me, true); return;
     }
     throw new HttpError(404, 'Page introuvable');
 }
@@ -236,14 +238,14 @@ function player_page(int $id): void {
     $p = row('SELECT * FROM players WHERE id=?', [$id]) ?? throw new HttpError(404, 'Joueur introuvable'); $st = STYLES[$p['style']]; $t = title_of((int) $p['elo']); $mine = me() && me()['id'] === $id;
     $b = '<header class="ph">' . avatar($p, 112) . '<div><h1>' . ($t ? '<b class="ti">' . $t . '</b> ' : '') . h(pname($p)) . ' ' . flag($p['country']) . '</h1>' . ($p['is_human'] ? '<p>' . h(level_of((int) $p['elo'])['name']) . '</p>' . ($p['bio'] !== '' ? '<p class="bio">' . nl2br(h($p['bio'])) . '</p>' : '') : '<p class="bio">' . nl2br(h($p['bio'])) . '</p><p><span class="chip">' . $st[1] . ' ' . $st[0] . '</span> <span class="mut">' . ((int) date('Y') - $p['birth']) . ' ans · ' . h($st[2]) . '</span></p>') . '</div></header>' . ($mine ? profile_form($p) : '') . stats_tiles($p);
     $b .= '<div class="cols"><section class="card"><h2>Évolution</h2>' . chart_html($id) . '</section><section class="card"><h2>Tournois</h2>' . history_table($id, 30) . '</section></div>';
-    $gs = rows('SELECT g.*, t.name tn FROM games g JOIN tournaments t ON t.id=g.tournament_id WHERE (g.white=? OR g.black=?) AND g.human=1 AND g.result IS NOT NULL ORDER BY g.id DESC LIMIT 100', [$id, $id]);
+    $gs = rows('SELECT g.*, t.name tn, a.wacc, a.bacc FROM games g JOIN tournaments t ON t.id=g.tournament_id LEFT JOIN analyses a ON a.game_id=g.id AND a.version=' . ANALYSIS_VERSION . ' WHERE (g.white=? OR g.black=?) AND g.human=1 AND g.result IS NOT NULL ORDER BY g.id DESC LIMIT 100', [$id, $id]);
     if ($gs) {
-        $b .= '<section class="card scroll"><h2>' . ($p['is_human'] ? 'Parties' : 'Parties contre des joueurs humains') . '</h2><table><thead><tr><th></th><th>Adversaire</th><th class="n">Elo</th><th>Fin</th><th class="n">Coups</th><th class="n">± Elo</th><th></th></tr></thead>';
+        $b .= '<section class="card scroll"><h2>' . ($p['is_human'] ? 'Parties' : 'Parties contre des joueurs humains') . '</h2>' . analysis_summary($id, $mine) . '<table><thead><tr><th></th><th>Adversaire</th><th class="n">Elo</th><th>Fin</th><th class="n">Coups</th><th class="n">Précision</th><th class="n">± Elo</th><th></th></tr></thead>';
         foreach ($gs as $g) { $w = (int) $g['white'] === $id; $o = row('SELECT * FROM players WHERE id=?', [$w ? $g['black'] : $g['white']]); $s = $w ? $g['result'] : 1 - $g['result']; $n = $g['moves'] === '' ? 0 : intdiv(substr_count($g['moves'], ' ') + 2, 2);
-            $b .= '<tr><td><span class="res ' . ($s == 1 ? 'w">Gagné' : ($s == .5 ? 'd">Nulle' : 'l">Perdu')) . '</span></td><td>' . plink($o) . '</td><td class="n">' . ($w ? $g['belo'] : $g['welo']) . '</td><td>' . h($g['reason']) . ' <small class="mut">' . ($w ? 'avec les Blancs' : 'avec les Noirs') . '</small></td><td class="n">' . $n . '</td><td class="n">' . delta($w ? $g['wdelta'] : $g['bdelta']) . '</td><td><a href="/partie/' . $g['id'] . '">Revoir</a></td></tr>'; }
+            $b .= '<tr><td><span class="res ' . ($s == 1 ? 'w">Gagné' : ($s == .5 ? 'd">Nulle' : 'l">Perdu')) . '</span></td><td>' . plink($o) . '</td><td class="n">' . ($w ? $g['belo'] : $g['welo']) . '</td><td>' . h($g['reason']) . ' <small class="mut">' . ($w ? 'avec les Blancs' : 'avec les Noirs') . '</small></td><td class="n">' . $n . '</td><td class="n">' . (($x = $w ? $g['wacc'] : $g['bacc']) === null ? '<span class="mut">–</span>' : percent($x)) . '</td><td class="n">' . delta($w ? $g['wdelta'] : $g['bdelta']) . '</td><td><a href="/partie/' . $g['id'] . '">' . ($mine && $g['wacc'] === null && $n ? 'Analyser' : 'Revoir') . '</a></td></tr>'; }
         $b .= '</table></section>';
     }
-    page(pname($p), $b, '', $mine ? '<script type="module" src="/assets/profile.js"></script>' : '');
+    page(pname($p), $b, '', $mine ? '<script type="module" src="/assets/profile.js"></script><script type="module" src="/assets/analyses.js"></script>' : '');
 }
 
 function profile_form(array $p): string {
@@ -265,8 +267,8 @@ function play_page(array $me): void {
 function game_page(int $id): void {
     $g = row('SELECT * FROM games WHERE id=? AND human=1 AND result IS NOT NULL', [$id]) ?? throw new HttpError(404, 'Partie introuvable'); $me = me();
     $view = $me && (int) $g['black'] === $me['id'] ? (int) $g['black'] : (int) $g['white']; $s = game_state(['started' => 0] + $g, $view);
-    [$k, $o] = $s['color'] === 'w' ? ['welo', 'belo'] : ['belo', 'welo']; $s['me']['elo'] = $g[$k]; $s['opp']['elo'] = $g[$o]; $s += ['result' => $g['result'], 'reason' => $g['reason']];
-    page('Revoir la partie', '<div class="table"><div class="boardcol">' . bar_html('top') . '<div class="evalwrap"><div class="eval" id="eval" title="Évaluation de Stockfish"><i></i><span></span></div><div class="board" id="board" tabindex="0" aria-label="Échiquier"></div></div>' . bar_html('bot') . '</div><aside class="panel"><div class="phead" id="phead"></div><div class="opening" id="opening"></div><ol class="moves" id="moves"></ol><div class="msg" id="msg" role="status"></div><div class="ctl"><button class="btn alt" data-go="first" aria-label="Début">⏮</button><button class="btn alt" data-go="prev" aria-label="Coup précédent">◀</button><button class="btn alt" data-go="next" aria-label="Coup suivant">▶</button><button class="btn alt" data-go="last" aria-label="Fin">⏭</button><button class="btn alt" id="pgn">PGN</button></div></aside></div>', 'play', data_tag($s) . '<script type="module" src="/assets/replay.js"></script>');
+    [$k, $o] = $s['color'] === 'w' ? ['welo', 'belo'] : ['belo', 'welo']; $s['me']['elo'] = $g[$k]; $s['opp']['elo'] = $g[$o]; $s += ['result' => $g['result'], 'reason' => $g['reason'], 'report' => analysis_of($id), 'mine' => $me && $me['id'] === $view];
+    page('Revoir la partie', '<div class="table"><div class="boardcol">' . bar_html('top') . '<div class="evalwrap"><div class="eval" id="eval" title="Évaluation de Stockfish"><i></i><span></span></div><div class="board" id="board" tabindex="0" aria-label="Échiquier"></div></div>' . bar_html('bot') . '</div><aside class="panel"><div class="phead" id="phead"></div><div class="opening" id="opening"></div><div class="evo" id="evo" hidden></div><div class="tabs" id="rtabs" role="group" aria-label="Affichage" hidden><button data-t="report" class="on">Bilan</button><button data-t="moves">Coups</button></div><div class="report" id="report" hidden></div><ol class="moves" id="moves"></ol><div class="msg" id="msg" role="status"></div><div class="ctl"><button class="btn alt" data-go="first" aria-label="Début">⏮</button><button class="btn alt" data-go="prev" aria-label="Coup précédent">◀</button><button class="btn alt" data-go="next" aria-label="Coup suivant">▶</button><button class="btn alt" data-go="last" aria-label="Fin">⏭</button><button class="btn alt" id="pgn">PGN</button></div></aside></div>', 'play', data_tag($s) . '<script type="module" src="/assets/replay.js"></script>');
 }
 
 function credits(): void {
