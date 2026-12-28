@@ -26,12 +26,38 @@ function post(string $path): void {
         case '/deconnexion': $_SESSION = []; session_regenerate_id(true); redirect('/');
         case '/tournois/inscrire': tx(fn() => join_tournament($me, (string) ($_POST['key'] ?? ''))); redirect('/jouer');
         case '/tournois/abandon': $t = tx(fn() => withdraw($me)); redirect($t ? "/tournoi/$t" : '/tournois');
-        case '/portrait':
-            foreach (POOLS[COUNTRIES[$me['country']][2]] as $x) $pool[] = explode(',', $x);
-            q('UPDATE players SET avatar=? WHERE id=?', [make_avatar(pick(['m', 'f']), 30, $pool), $me['id']]); redirect('/joueur/' . $me['id']);
+        case '/fiche': save_profile($me); redirect('/joueur/' . $me['id']);
+        case '/api/visages': header('Content-Type: application/json'); echo json_encode(random_faces(11)); return;
         case '/api/partie': api_game($me); return;
     }
     throw new HttpError(404, 'Page introuvable');
+}
+
+const BIO_MAX = 200;
+
+/** Visages tirés au hasard, tous âges et origines. Chacun est signé : seul un portrait proposé ici peut être enregistré. */
+function random_faces(int $n): array {
+    $out = [];
+    while (count($out) < $n) {
+        $a = make_avatar(pick(['m', 'f']), mt_rand(14, 80), explode_pool(pick(array_values(POOLS))));
+        $out[$a] = ['avatar' => $a, 'value' => hash_hmac('sha256', $a, csrf()) . $a];
+    }
+    return array_values($out);
+}
+function explode_pool(array $pool): array { return array_map(fn($x) => explode(',', $x), $pool); }
+
+/** Bio et portrait du joueur humain ; un visage vide garde le portrait actuel. */
+function save_profile(array $me): void {
+    $bio = $_POST['bio'] ?? ''; $face = $_POST['visage'] ?? '';
+    if (!is_string($bio) || !is_string($face) || !mb_check_encoding($bio, 'UTF-8')) throw new HttpError(400, 'Requête invalide.');
+    $bio = trim(preg_replace(['/\r\n?/', '/[^\P{C}\n\x{200D}]/u', '/\n{2,}/'], ["\n", '', "\n"], $bio));
+    if (mb_strlen($bio) > BIO_MAX) throw new HttpError(422, 'La bio ne doit pas dépasser ' . BIO_MAX . ' caractères.');
+    $avatar = $me['avatar'];
+    if ($face !== '') {
+        $avatar = substr($face, 64);
+        if (!hash_equals(hash_hmac('sha256', $avatar, csrf()), substr($face, 0, 64))) throw new HttpError(400, 'Ce visage n\'est plus disponible, choisissez-en un autre.');
+    }
+    q('UPDATE players SET bio=?, avatar=? WHERE id=?', [$bio, $avatar, $me['id']]);
 }
 
 /** Toutes les actions de la partie en cours : start, move, end. */
@@ -87,7 +113,7 @@ const START = [300 => 'Je débute', 600 => 'Je connais les règles', 900 => 'Je 
 function page(string $title, string $body, string $cls = '', string $scripts = ''): void {
     $me = me(); $cur = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
     $nav = $me ? ['/' => ['⌂', 'Accueil'], '/jouer' => ['♞', 'Jouer'], '/tournois' => ['🏆', 'Tournois'], '/classement' => ['≡', 'Classement'], '/joueur/' . $me['id'] => ['↗', 'Mon parcours']] : ['/' => ['⌂', 'Accueil'], '/classement' => ['≡', 'Classement']];
-    echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($title) . ' · Échiquier</title><meta name="csrf" content="' . csrf() . '"><link rel="icon" href="/assets/pieces/wN.svg"><link rel="stylesheet" href="/assets/style.css"></head><body class="' . $cls . '"><nav class="side"><a class="logo" href="/"><img src="/assets/pieces/wN.svg" alt="" width="34" height="34"><span>Échiquier</span></a>';
+    echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($title) . ' · Échiquier</title><meta name="csrf" content="' . csrf() . '"><link rel="icon" href="/assets/pieces/wN.svg"><link rel="stylesheet" href="/assets/style.css?v=' . filemtime(__DIR__ . '/../public/assets/style.css') . '"></head><body class="' . $cls . '"><nav class="side"><a class="logo" href="/"><img src="/assets/pieces/wN.svg" alt="" width="34" height="34"><span>Échiquier</span></a>';
     foreach ($nav as $u => [$i, $l]) echo '<a href="' . $u . '"' . ($cur === $u ? ' class="on" aria-current="page"' : '') . '><i aria-hidden="true">' . $i . '</i><span>' . $l . '</span></a>';
     echo '<div class="grow"></div>';
     if ($me) echo '<div class="mebox">' . avatar($me, 34) . '<div><b>' . h($me['username']) . '</b><small>' . $me['elo'] . ' Elo</small></div></div><form method="post" action="/deconnexion">' . csrf_field() . '<button class="link">Déconnexion</button></form>';
@@ -207,8 +233,8 @@ function ranking(): void {
 }
 
 function player_page(int $id): void {
-    $p = row('SELECT * FROM players WHERE id=?', [$id]) ?? throw new HttpError(404, 'Joueur introuvable'); $st = STYLES[$p['style']]; $t = title_of((int) $p['elo']);
-    $b = '<header class="ph">' . avatar($p, 112) . '<div><h1>' . ($t ? '<b class="ti">' . $t . '</b> ' : '') . h(pname($p)) . ' ' . flag($p['country']) . '</h1>' . ($p['is_human'] ? '<p>' . h(level_of((int) $p['elo'])['name']) . '</p>' . (me() && me()['id'] === $id ? '<form method="post" action="/portrait">' . csrf_field() . '<button class="link">Changer de portrait</button></form>' : '') : '<p class="bio">' . nl2br(h($p['bio'])) . '</p><p><span class="chip">' . $st[1] . ' ' . $st[0] . '</span> <span class="mut">' . ((int) date('Y') - $p['birth']) . ' ans · ' . h($st[2]) . '</span></p>') . '</div></header>' . stats_tiles($p);
+    $p = row('SELECT * FROM players WHERE id=?', [$id]) ?? throw new HttpError(404, 'Joueur introuvable'); $st = STYLES[$p['style']]; $t = title_of((int) $p['elo']); $mine = me() && me()['id'] === $id;
+    $b = '<header class="ph">' . avatar($p, 112) . '<div><h1>' . ($t ? '<b class="ti">' . $t . '</b> ' : '') . h(pname($p)) . ' ' . flag($p['country']) . '</h1>' . ($p['is_human'] ? '<p>' . h(level_of((int) $p['elo'])['name']) . '</p>' . ($p['bio'] !== '' ? '<p class="bio">' . nl2br(h($p['bio'])) . '</p>' : '') : '<p class="bio">' . nl2br(h($p['bio'])) . '</p><p><span class="chip">' . $st[1] . ' ' . $st[0] . '</span> <span class="mut">' . ((int) date('Y') - $p['birth']) . ' ans · ' . h($st[2]) . '</span></p>') . '</div></header>' . ($mine ? profile_form($p) : '') . stats_tiles($p);
     $b .= '<div class="cols"><section class="card"><h2>Évolution</h2>' . chart_html($id) . '</section><section class="card"><h2>Tournois</h2>' . history_table($id, 30) . '</section></div>';
     $gs = rows('SELECT g.*, t.name tn FROM games g JOIN tournaments t ON t.id=g.tournament_id WHERE (g.white=? OR g.black=?) AND g.human=1 AND g.result IS NOT NULL ORDER BY g.id DESC LIMIT 100', [$id, $id]);
     if ($gs) {
@@ -217,7 +243,14 @@ function player_page(int $id): void {
             $b .= '<tr><td><span class="res ' . ($s == 1 ? 'w">Gagné' : ($s == .5 ? 'd">Nulle' : 'l">Perdu')) . '</span></td><td>' . plink($o) . '</td><td class="n">' . ($w ? $g['belo'] : $g['welo']) . '</td><td>' . h($g['reason']) . ' <small class="mut">' . ($w ? 'avec les Blancs' : 'avec les Noirs') . '</small></td><td class="n">' . $n . '</td><td class="n">' . delta($w ? $g['wdelta'] : $g['bdelta']) . '</td><td><a href="/partie/' . $g['id'] . '">Revoir</a></td></tr>'; }
         $b .= '</table></section>';
     }
-    page(pname($p), $b);
+    page(pname($p), $b, '', $mine ? '<script type="module" src="/assets/profile.js"></script>' : '');
+}
+
+function profile_form(array $p): string {
+    return '<details class="card edit" id="edit"><summary>Modifier ma fiche</summary><form method="post" action="/fiche">' . csrf_field()
+        . '<label for="bio">Ma bio</label><textarea id="bio" name="bio" rows="3" maxlength="' . BIO_MAX . '" placeholder="Quelques mots sur vous, votre style, vos objectifs…">' . h($p['bio']) . '</textarea><small class="mut" id="biocount">' . BIO_MAX . ' caractères maximum</small>'
+        . '<fieldset><legend>Mon visage</legend><div class="faces" id="faces"><label><input type="radio" name="visage" value="" checked aria-label="Visage actuel">' . avatar($p, 76) . '</label></div><button type="button" class="btn alt" id="reroll">🎲 Tirer d\'autres visages</button> <span class="mut" id="facemsg" role="status"></span></fieldset>'
+        . '<button class="btn">Enregistrer</button></form></details>';
 }
 
 function bar_html(string $id): string { return '<div class="pbar" id="' . $id . '"><div class="who"></div><div class="clock" role="timer">10:00</div></div>'; }

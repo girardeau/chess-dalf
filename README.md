@@ -24,6 +24,7 @@ Garder une seule instance : SQLite ne se partage pas entre machines.
 | `app/tournament.php` | Tournois proposés, rondes, Elo, classements |
 | `app/pages.php` | Pages et API |
 | `public/assets/bot.js` | Choix des coups selon l'Elo et le style, temps de réflexion |
+| `public/assets/profile.js` | Édition de la fiche du joueur : bio et tirage de visages |
 | `public/assets/openings.js` | Répertoire d'ouvertures |
 
 ## Réglages utiles
