@@ -116,7 +116,7 @@ function page(string $title, string $body, string $cls = '', string $scripts = '
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($title) . ' · Échiquier</title><meta name="csrf" content="' . csrf() . '"><link rel="icon" href="/assets/pieces/wN.svg"><link rel="stylesheet" href="/assets/style.css?v=' . filemtime(__DIR__ . '/../public/assets/style.css') . '"></head><body class="' . $cls . '"><nav class="side"><a class="logo" href="/"><img src="/assets/pieces/wN.svg" alt="" width="34" height="34"><span>Échiquier</span></a>';
     foreach ($nav as $u => [$i, $l]) echo '<a href="' . $u . '"' . ($cur === $u ? ' class="on" aria-current="page"' : '') . '><i aria-hidden="true">' . $i . '</i><span>' . $l . '</span></a>';
     echo '<div class="grow"></div>';
-    if ($me) echo '<div class="mebox">' . avatar($me, 34) . '<div><b>' . h($me['username']) . '</b><small>' . $me['elo'] . ' Elo</small></div></div><form method="post" action="/deconnexion">' . csrf_field() . '<button class="link">Déconnexion</button></form>';
+    if ($me) echo '<a class="mebox" href="/joueur/' . $me['id'] . '" title="Voir ma fiche">' . avatar($me, 34) . '<div><b>' . h($me['username']) . '</b><small>' . $me['elo'] . ' Elo</small></div></a><form method="post" action="/deconnexion">' . csrf_field() . '<button class="link">Déconnexion</button></form>';
     else echo '<a class="btn small" href="/inscription"><span>S\'inscrire</span></a><a href="/connexion"><span>Connexion</span></a>';
     echo '<a class="cr" href="/credits">Crédits</a></nav><main>' . $body . '</main><script type="module" src="/assets/ui.js"></script>' . $scripts . '</body></html>';
 }
