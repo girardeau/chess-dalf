@@ -10,6 +10,7 @@ function data_dir(): string {
     return rtrim(getenv('DATA_DIR') ?: getenv('RAILWAY_VOLUME_MOUNT_PATH') ?: dirname(__DIR__) . '/data', '/');
 }
 
+
 function db(): PDO {
     static $pdo;
     if ($pdo) return $pdo;
