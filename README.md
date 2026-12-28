@@ -36,4 +36,4 @@ Garder une seule instance : SQLite ne se partage pas entre machines.
 Stockfish tourne dans le navigateur : le serveur fait confiance au résultat envoyé. C'est sans conséquence en solo ; un classement public compétitif demanderait une vérification côté serveur.
 
 ## Licences
-Stockfish.js est sous GPL-3.0 (voir `licences/`). Pièces : cburnett, CC BY-SA 3.0. Détails sur la page `/credits`.
+Stockfish.js est sous GPL-3.0 (voir `licences/`). Pièces : cburnett, CC BY-SA 3.0. Sons : Kenney, CC0. Détails sur la page `/credits`.

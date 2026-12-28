@@ -270,5 +270,5 @@ function game_page(int $id): void {
 }
 
 function credits(): void {
-    page('Crédits', '<h1>Crédits</h1><section class="card"><ul class="plain"><li><b>Stockfish 19</b> (version lite, via Stockfish.js de Nathan Rugg), licence GPL-3.0 : <a href="https://github.com/nmrugg/stockfish.js">code source</a></li><li><b>chess.js</b> de Jeff Hlywa, licence BSD-2</li><li><b>Pièces cburnett</b> de Colin M. L. Burnett, licence CC BY-SA 3.0</li><li><b>Portraits Avataaars</b> de Pablo Stanley, générés avec DiceBear (MIT)</li><li><b>flag-icons</b> de Panayiotis Lipiridis, licence MIT</li></ul><p class="mut">Tous les joueurs du classement sont fictifs.</p></section>');
+    page('Crédits', '<h1>Crédits</h1><section class="card"><ul class="plain"><li><b>Stockfish 19</b> (version lite, via Stockfish.js de Nathan Rugg), licence GPL-3.0 : <a href="https://github.com/nmrugg/stockfish.js">code source</a></li><li><b>chess.js</b> de Jeff Hlywa, licence BSD-2</li><li><b>Pièces cburnett</b> de Colin M. L. Burnett, licence CC BY-SA 3.0</li><li><b>Portraits Avataaars</b> de Pablo Stanley, générés avec DiceBear (MIT)</li><li><b>flag-icons</b> de Panayiotis Lipiridis, licence MIT</li><li><b>Sons</b> de <a href="https://kenney.nl">Kenney</a> (Impact Sounds et Music Jingles), domaine public CC0</li></ul><p class="mut">Tous les joueurs du classement sont fictifs.</p></section>');
 }

@@ -1,0 +1,7 @@
+Sons de public/assets/sounds/ : créés à partir des packs « Impact Sounds » et « Music Jingles » de Kenney (https://kenney.nl),
+publiés sous CC0 1.0 (domaine public) : https://creativecommons.org/publicdomain/zero/1.0/
+Fichiers sources obtenus via le paquet npm game-sound-effects 0.2.6, puis remontés (hauteur, mélange, volume).
+
+move1-4, capture1-2, castle, low : impactWood_light, impactWood_medium
+check : impactWood_light, impactWood_medium, jingles_PIZZI08
+start : jingles_PIZZI16   win : jingles_PIZZI10   lose : jingles_PIZZI11   draw : jingles_PIZZI09

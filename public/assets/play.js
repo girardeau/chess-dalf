@@ -1,6 +1,6 @@
 import { Chess, chooseMove, thinkTime, acceptsDraw, wantsResign } from './bot.js';
 import { Board } from './board.js';
-import { $, el, engine, who, captured, moveList, play, fmt, uci, parse, sound } from './common.js';
+import { $, el, engine, who, captured, moveList, play, fmt, uci, parse, sound, loadSounds } from './common.js';
 const D = JSON.parse($('#data').textContent), me = D.color, opp = me === 'w' ? 'b' : 'w', chess = new Chess();
 const csrf = $('meta[name=csrf]').content;
 if (D.moves) for (const u of D.moves.split(' ')) chess.move(parse(u));
@@ -45,7 +45,7 @@ async function human(from, to) {
 function apply(m, anim = true) {
   const c = chess.turn(), t = left(c); if (t <= 0) return flag(c);
   clock[c] = t; turnAt = performance.now(); const r = chess.move(m); refresh(anim); say('');
-  play(chess.inCheck() ? 'check' : r.captured ? 'capture' : 'move');
+  play(chess.inCheck() ? 'check' : r.captured ? 'capture' : /[kq]/.test(r.flags) ? 'castle' : 'move');
   const e = ended(); if (e) return finish(...e);
   send({action: 'move', ...snap()}).catch(fail);
   if (chess.turn() === opp) bot();
@@ -69,8 +69,9 @@ function flag(c) { clock[c] = 0; const o = c === 'w' ? 'b' : 'w', mat = []; for 
 function fail(e) { over = true; clearInterval(tick); say(e.message); const b = el('button', 'btn', 'Recharger'); b.onclick = () => location.reload(); $('#msg').append(' ', b); }
 
 async function finish(result, reason) {
-  if (over) return; const s = snap(); clock.w = s.wclock; clock.b = s.bclock; over = true; turnAt = 0; gen++; clearInterval(tick); board.setPre(null); board.select(null); paint(); play('end');
+  if (over) return; const s = snap(); clock.w = s.wclock; clock.b = s.bclock; over = true; turnAt = 0; gen++; clearInterval(tick); board.setPre(null); board.select(null); paint();
   const mine = me === 'w' ? result : 1 - result, m = $('#modal'), c = el('div', 'dlg ' + (mine === 1 ? 'win' : mine ? 'dr' : 'lose')); c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true');
+  play(mine === 1 ? 'win' : mine ? 'draw' : 'lose', .35);
   c.append(el('h2', '', mine === 1 ? 'Victoire !' : mine ? 'Partie nulle' : 'Défaite'), el('p', '', 'Fin de partie : ' + reason), el('p', 'mut', 'Enregistrement…')); m.replaceChildren(c); m.hidden = false;
   try {
     const r = await send({action: 'end', result, reason, ...s}); c.lastChild.remove(); const d = el('div', 'gain'); d.append(el('b', r.delta >= 0 ? 'up' : 'down', (r.delta >= 0 ? '+' : '−') + Math.abs(r.delta)), el('span', '', `${r.elo} Elo`)); c.append(d);
@@ -80,6 +81,7 @@ async function finish(result, reason) {
 }
 
 function run() { started = true; turnAt = performance.now(); $('#modal').hidden = true; tick = setInterval(() => { paint(); const c = chess.turn(); if (c === me && !warned && left(me) < 30000) { warned = true; play('low'); } if (left(c) <= 0) flag(c); }, 100); const e = ended(); if (e) return finish(...e); if (chess.turn() === opp) bot(); }
+loadSounds();
 if (D.started) run(); else {
   engine().then(e => eng = e).catch(() => {});
   const m = $('#modal'), c = el('div', 'dlg'), v = el('div', 'versus'), side = p => { const x = el('div', 'pbar'); x.append(el('div', 'who')); who(x, p); return x; }; v.append(side(D.me), el('b', '', 'contre'), side(D.opp));

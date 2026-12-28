@@ -21,10 +21,19 @@ export function moveList(sans, cur, onClick) {
   const on = ol.querySelector('.on'); if (on) ol.scrollTop = on.offsetTop - ol.clientHeight / 2;
   $('#opening').textContent = openingName(sans);
 }
-let ac; const S = {on: localStorage.getItem('son') !== '0'}; export const sound = S;
-export function play(kind) {
-  if (!S.on) return; try { ac ??= new AudioContext(); const t = ac.currentTime, tones = {move: [[190, 0]], capture: [[130, 0], [260, .03]], check: [[420, 0], [560, .07]], end: [[392, 0], [523, .14], [659, .28]], start: [[330, 0], [440, .1]], low: [[880, 0]]}[kind];
-    for (const [f, d] of tones) { const o = ac.createOscillator(), g = ac.createGain(); o.type = kind === 'move' || kind === 'capture' ? 'triangle' : 'sine'; o.frequency.setValueAtTime(f * 1.6, t + d); o.frequency.exponentialRampToValueAtTime(f, t + d + .04); g.gain.setValueAtTime(.35, t + d); g.gain.exponentialRampToValueAtTime(.001, t + d + .16); o.connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + .2); } } catch {}
+// Sons : enregistrements Kenney (CC0), voir licences/sons-kenney.txt. Plusieurs variantes évitent la répétition.
+const SOUNDS = {move: ['move1', 'move2', 'move3', 'move4'], capture: ['capture1', 'capture2'], castle: ['castle'], check: ['check'], low: ['low'], start: ['start'], win: ['win'], lose: ['lose'], draw: ['draw']};
+let ac, lastSound; const bufs = {}, S = {on: localStorage.getItem('son') !== '0'}; export const sound = S;
+const load = n => bufs[n] ??= fetch(`/assets/sounds/${n}.mp3`).then(r => { if (!r.ok) throw Error(n); return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)).catch(() => { delete bufs[n]; });
+export function loadSounds() { try { ac ??= new AudioContext(); Object.values(SOUNDS).flat().forEach(load); } catch {} }
+export async function play(kind, delay = 0) {
+  if (!S.on) return; const asked = performance.now();
+  try {
+    ac ??= new AudioContext(); const all = SOUNDS[kind], fresh = all.filter(n => n !== lastSound), pool = fresh.length ? fresh : all, n = lastSound = pool[Math.floor(Math.random() * pool.length)];
+    const [buf] = await Promise.all([load(n), ac.state === 'running' ? null : ac.resume()]);
+    if (!buf || !S.on || performance.now() - asked > 600) return; // trop tard : mieux vaut se taire que de décaler le son
+    const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start(ac.currentTime + delay);
+  } catch {}
 }
 export const fmt = ms => { ms = Math.max(0, ms); const s = ms / 1000; return s < 20 ? `0:${String(Math.floor(s)).padStart(2, '0')}.${Math.floor(ms % 1000 / 100)}` : `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`; };
 export const uci = m => m.from + m.to + (m.promotion || '');

@@ -7,7 +7,7 @@
 :{$PORT:8080} {
 	root * {$APP_ROOT:/app}/public
 	encode zstd br gzip
-	@fixe path /assets/engine/* /assets/pieces/* /assets/flags/*
+	@fixe path /assets/engine/* /assets/pieces/* /assets/flags/* /assets/sounds/*
 	header @fixe Cache-Control "public, max-age=604800"
 	php_server
 }
