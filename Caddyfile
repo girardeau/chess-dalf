@@ -1,0 +1,13 @@
+{
+	admin off
+	auto_https off
+	frankenphp
+}
+
+:{$PORT:8080} {
+	root * {$APP_ROOT:/app}/public
+	encode zstd br gzip
+	@fixe path /assets/engine/* /assets/pieces/* /assets/flags/*
+	header @fixe Cache-Control "public, max-age=604800"
+	php_server
+}
