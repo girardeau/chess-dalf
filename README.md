@@ -1,4 +1,4 @@
-# Échiquier : le circuit des tournois
+# chess-dalf : le circuit des tournois
 
 Jeu d'échecs PHP/JS : un joueur humain affronte 8 000 joueurs fictifs (300 à 2700 Elo, 12 styles, portrait et bio) dans des tournois en parties de 10 minutes.
 
