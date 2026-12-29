@@ -132,18 +132,18 @@ export class Engine {
     this.post('position fen ' + fen);
     const depths = {};
     const p = this.until(l => l.startsWith('bestmove'), l => {
-      const m = /^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+)( \w+bound)?.* pv (\S+)/.exec(l);
+      const m = /^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+)( \w+bound)?.* pv (\S+)(.*)/.exec(l);
       if (!m || m[5]) return;
       // Évaluation bornée à ±2000 ; au-delà, c'est un mat : ±(3000 - 10 × coups avant le mat).
       const v = +m[4], cp = m[3] === 'cp' ? Math.max(-2000, Math.min(2000, v)) : v > 0 ? Math.max(2010, 3000 - v * 10) : Math.min(-2010, -3000 - v * 10);
-      (depths[m[1]] ||= [])[m[2] - 1] = {uci: m[6], cp};
+      (depths[m[1]] ||= [])[m[2] - 1] = {uci: m[6], cp, pv: (m[6] + m[7]).split(' ')};
     });
     this.post('go ' + (depth ? 'depth ' + depth : 'nodes ' + nodes));
     const end = await p;
     const all = Object.keys(depths).map(Number).sort((a, b) => b - a);
     const full = all.find(d => depths[d].filter(Boolean).length === multipv) ?? all[0];
     const out = (depths[full] || []).filter(Boolean).sort((a, b) => b.cp - a.cp);
-    if (!out.length) { const u = end.split(' ')[1]; if (u && u !== '(none)') out.push({uci: u, cp: 0}); }
+    if (!out.length) { const u = end.split(' ')[1]; if (u && u !== '(none)') out.push({uci: u, cp: 0, pv: [u]}); }
     return out;
   }
 }

@@ -30,6 +30,7 @@ Garder une seule instance : SQLite ne se partage pas entre machines.
 | `public/assets/review.js` | Analyse d'une partie : classement des coups, précision |
 | `public/assets/reviewer.js`, `analyses.js` | Lancement dans le navigateur, analyse en lot depuis la fiche |
 | `app/personality.php`, `public/assets/personality*.js` | Personnalité du joueur, déduite de ses parties |
+| `public/assets/refutation.js` | Suite qui punit une gaffe et matériel perdu, recherchés à l'affichage du coup |
 | `public/assets/openings.js` | Répertoire d'ouvertures |
 
 ## Réglages utiles
