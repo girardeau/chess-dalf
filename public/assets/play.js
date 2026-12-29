@@ -85,8 +85,9 @@ loadSounds();
 if (D.started) run(); else {
   engine().then(e => eng = e).catch(() => {});
   const m = $('#modal'), c = el('div', 'dlg'), v = el('div', 'versus'), side = p => { const x = el('div', 'pbar'); x.append(el('div', 'who')); who(x, p); return x; }; v.append(side(D.me), el('b', '', 'contre'), side(D.opp));
-  const k = new Image(64, 64); k.src = `/assets/pieces/${me}K.svg`; k.alt = ''; const b = el('button', 'btn big', 'Commencer la partie'); b.onclick = async () => { b.disabled = true; play('start'); try { await send({action: 'start'}); run(); } catch (e) { b.disabled = false; b.textContent = e.message; } };
-  c.append(el('small', '', `${D.tournament.name} · ronde ${D.tournament.round} sur ${D.tournament.rounds}`), k, el('h2', '', me === 'w' ? 'Vous avez les Blancs' : 'Vous avez les Noirs'), v, el('p', 'mut', D.opp.bio), el('p', 'mut', '10 minutes chacun. La pendule démarre tout de suite.'), b); m.append(c); m.hidden = false; b.focus();
+  const k = new Image(64, 64); k.src = `/assets/pieces/${me}K.svg`; k.alt = ''; const b = el('button', 'btn big', 'Commencer la partie'), later = el('button', 'btn alt', 'Pas encore'); later.onclick = () => { location.href = '/tournoi/' + D.tournament.id; };
+  b.onclick = async () => { b.disabled = later.disabled = true; play('start'); try { await send({action: 'start'}); run(); } catch (e) { b.disabled = later.disabled = false; b.textContent = e.message; } };
+  c.append(el('small', '', `${D.tournament.name} · ronde ${D.tournament.round} sur ${D.tournament.rounds}`), k, el('h2', '', me === 'w' ? 'Vous avez les Blancs' : 'Vous avez les Noirs'), v, el('p', 'mut', D.opp.bio), el('p', 'mut', '10 minutes chacun. La pendule démarre dès que vous commencez.'), b, later); m.append(c); m.hidden = false; b.focus();
 }
 $('#flip').onclick = () => { const t = $('#top'), b = $('#bot'); board.flip(); const f = board.flipped !== (me === 'b'); t.style.order = f ? 3 : 0; b.style.order = f ? 0 : 3; };
 $('#sound').onclick = () => { sound.on = !sound.on; localStorage.setItem('son', sound.on ? '1' : '0'); lbl(); }; const lbl = () => $('#sound').textContent = sound.on ? '🔊' : '🔇'; lbl();
