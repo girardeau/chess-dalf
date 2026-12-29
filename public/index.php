@@ -26,7 +26,7 @@ session_set_cookie_params(['lifetime' => 2592000, 'path' => '/', 'httponly' => t
 session_name('echecs');
 session_start();
 header('X-Content-Type-Options: nosniff'); header('X-Frame-Options: DENY'); header('Referrer-Policy: same-origin');
-header("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'nonce-" . script_nonce() . "'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
 
 try { route($path, $_SERVER['REQUEST_METHOD']); }
 catch (Throwable $e) {

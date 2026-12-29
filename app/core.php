@@ -81,6 +81,14 @@ function level_of(int $elo): array {
 
 // --- Web ---
 function h($s): string { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
+/** Adresse d'un fichier de public/ suivie de sa date : une mise à jour remplace aussitôt la copie gardée par le navigateur. */
+function asset(string $path): string { return $path . '?v=' . filemtime(dirname(__DIR__) . '/public' . $path); }
+function script_nonce(): string { static $n; return $n ??= base64_encode(random_bytes(16)); }
+/** Les modules s'importent entre eux sans date : cette table y ajoute la leur, pour ne jamais mêler deux versions. */
+function import_map(): string {
+    foreach (glob(dirname(__DIR__) . '/public/assets/*.js') as $f) { $u = '/assets/' . basename($f); $map[$u] = asset($u); }
+    return '<script type="importmap" nonce="' . script_nonce() . '">' . json_encode(['imports' => $map], JSON_UNESCAPED_SLASHES) . '</script>';
+}
 function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(16)); }
 function check_csrf(): void {
     $t = $_SERVER['HTTP_X_CSRF'] ?? $_POST['csrf'] ?? '';
