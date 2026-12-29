@@ -25,6 +25,7 @@ Garder une seule instance : SQLite ne se partage pas entre machines.
 | `app/pages.php` | Pages et API |
 | `public/assets/bot.js` | Choix des coups selon l'Elo et le style, temps de réflexion |
 | `public/assets/profile.js` | Édition de la fiche du joueur : bio et tirage de visages |
+| `public/assets/levels.js` | Courbe de répartition des niveaux sur la fiche (`levels_section` dans `pages.php`) |
 | `app/analysis.php` | Enregistrement des analyses de parties (table `analyses`, un objet par demi-coup) |
 | `public/assets/review.js` | Analyse d'une partie : classement des coups, précision |
 | `public/assets/reviewer.js`, `analyses.js` | Lancement dans le navigateur, analyse en lot depuis la fiche |

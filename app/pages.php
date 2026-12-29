@@ -237,7 +237,7 @@ function ranking(): void {
 function player_page(int $id): void {
     $p = row('SELECT * FROM players WHERE id=?', [$id]) ?? throw new HttpError(404, 'Joueur introuvable'); $st = STYLES[$p['style']]; $t = title_of((int) $p['elo']); $mine = me() && me()['id'] === $id;
     $b = '<header class="ph">' . avatar($p, 112) . '<div><h1>' . ($t ? '<b class="ti">' . $t . '</b> ' : '') . h(pname($p)) . ' ' . flag($p['country']) . '</h1>' . ($p['is_human'] ? '<p>' . h(level_of((int) $p['elo'])['name']) . ' <a class="chip" id="stylechip" href="#perso" hidden></a></p>' . ($p['bio'] !== '' ? '<p class="bio">' . nl2br(h($p['bio'])) . '</p>' : '') : '<p class="bio">' . nl2br(h($p['bio'])) . '</p><p><span class="chip">' . $st[1] . ' ' . $st[0] . '</span> <span class="mut">' . ((int) date('Y') - $p['birth']) . ' ans · ' . h($st[2]) . '</span></p>') . '</div></header>' . ($mine ? profile_form($p) : '') . stats_tiles($p);
-    $b .= '<div class="cols"><section class="card"><h2>Évolution</h2>' . chart_html($id) . '</section><section class="card"><h2>Tournois</h2>' . history_table($id, 30) . '</section></div>' . personality_section($p);
+    $b .= levels_section($p, $mine) . '<div class="cols"><section class="card"><h2>Évolution</h2>' . chart_html($id) . '</section><section class="card"><h2>Tournois</h2>' . history_table($id, 30) . '</section></div>' . personality_section($p);
     $gs = rows('SELECT g.*, t.name tn, a.wacc, a.bacc FROM games g JOIN tournaments t ON t.id=g.tournament_id LEFT JOIN analyses a ON a.game_id=g.id AND a.version=' . ANALYSIS_VERSION . ' WHERE (g.white=? OR g.black=?) AND g.human=1 AND g.result IS NOT NULL ORDER BY g.id DESC LIMIT 100', [$id, $id]);
     if ($gs) {
         $b .= '<section class="card scroll"><h2>' . ($p['is_human'] ? 'Parties' : 'Parties contre des joueurs humains') . '</h2>' . analysis_summary($id, $mine) . '<table><thead><tr><th></th><th>Adversaire</th><th class="n">Elo</th><th>Fin</th><th class="n">Coups</th><th class="n">Précision</th><th class="n">± Elo</th><th></th></tr></thead>';
@@ -245,7 +245,20 @@ function player_page(int $id): void {
             $b .= '<tr><td><span class="res ' . ($s == 1 ? 'w">Gagné' : ($s == .5 ? 'd">Nulle' : 'l">Perdu')) . '</span></td><td>' . plink($o) . '</td><td class="n">' . ($w ? $g['belo'] : $g['welo']) . '</td><td>' . h($g['reason']) . ' <small class="mut">' . ($w ? 'avec les Blancs' : 'avec les Noirs') . '</small></td><td class="n">' . $n . '</td><td class="n">' . (($x = $w ? $g['wacc'] : $g['bacc']) === null ? '<span class="mut">–</span>' : percent($x)) . '</td><td class="n">' . delta($w ? $g['wdelta'] : $g['bdelta']) . '</td><td><a href="/partie/' . $g['id'] . '">' . ($mine && $g['wacc'] === null && $n ? 'Analyser' : 'Revoir') . '</a></td></tr>'; }
         $b .= '</table></section>';
     }
-    page(pname($p), $b, '', $mine ? '<script type="module" src="/assets/profile.js"></script><script type="module" src="/assets/analyses.js"></script>' : '');
+    page(pname($p), $b, '', '<script type="module" src="/assets/levels.js"></script>' . ($mine ? '<script type="module" src="/assets/profile.js"></script><script type="module" src="/assets/analyses.js"></script>' : ''));
+}
+
+const LEVEL_STEP = 25;
+/** Répartition de tous les joueurs par niveau, par tranches de LEVEL_STEP points ; levels.js en trace la courbe. */
+function levels_section(array $p, bool $mine): string {
+    $elo = (int) $p['elo']; $bins = array_column(rows('SELECT elo/' . LEVEL_STEP . ' b, COUNT(*) n FROM players GROUP BY b'), 'n', 'b'); $total = array_sum($bins);
+    $below = (int) val('SELECT COUNT(*) FROM players WHERE elo < ?', [$elo]); $pc = (int) floor(100 * $below / max(1, $total - 1));
+    $median = (int) val('SELECT elo FROM players ORDER BY elo LIMIT 1 OFFSET ?', [intdiv($total, 2)]); $f = fn($n) => number_format($n, 0, ',', ' ');
+    $who = $mine ? 'Vous êtes' : h(pname($p)) . ' est';
+    $say = $who . ($pc < 1 ? ' tout en bas de la courbe' : ' au-dessus de ' . ($pc === 100 ? '<b>tous</b> les autres' : '<b>' . $pc . ' %</b> des') . ' joueurs') . ', avec ' . $f($elo) . ' Elo.';
+    $data = ['step' => LEVEL_STEP, 'bins' => (object) $bins, 'elo' => $elo, 'name' => $mine ? 'Vous' : pname($p)];
+    return '<section class="card"><h2>' . ($mine ? 'Mon niveau' : 'Niveau') . ' parmi les ' . $f($total) . ' joueurs</h2><p>' . $say . ' <span class="mut">La moitié des joueurs ont moins de ' . $f($median) . ' Elo.</span></p>'
+        . '<div class="levels" id="levels" data-label="' . h('Courbe du nombre de joueurs selon leur Elo. ' . html_entity_decode(strip_tags($say), ENT_QUOTES)) . '" data-levels="' . h(json_encode($data)) . '"></div><p class="mut">Niveau Elo de gauche à droite. Plus la courbe est haute, plus il y a de joueurs à ce niveau.</p></section>';
 }
 
 function profile_form(array $p): string {
